@@ -1,0 +1,67 @@
+name: Install Taxi Alhassan system
+
+on:
+  push:
+    paths:
+      - 'taxi_alhassan_real.zip'
+      - '.github/workflows/install-taxi.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract application files
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import PurePosixPath
+          from pathlib import Path
+
+          archive = Path('taxi_alhassan_real.zip')
+          if not archive.is_file():
+              raise SystemExit('taxi_alhassan_real.zip was not found in the repository root')
+
+          allowed = {
+              'index.html',
+              'js/app.js',
+              'js/firebase.js',
+          }
+          with ZipFile(archive) as z:
+              found = set()
+              for info in z.infolist():
+                  if info.is_dir():
+                      continue
+                  parts = PurePosixPath(info.filename).parts
+                  # Ignore the single top-level folder included in the ZIP.
+                  relative = PurePosixPath(*parts[1:]).as_posix() if len(parts) > 1 else parts[0]
+                  if relative not in allowed:
+                      continue
+                  target = Path(relative)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(z.read(info))
+                  found.add(relative)
+
+          missing = allowed - found
+          if missing:
+              raise SystemExit('ZIP is missing required files: ' + ', '.join(sorted(missing)))
+          print('Installed:', ', '.join(sorted(found)))
+          PY
+
+      - name: Commit installed files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html js/app.js js/firebase.js
+          if git diff --cached --quiet; then
+            echo 'No file changes to commit.'
+          else
+            git commit -m 'Install Taxi Alhassan application files'
+            git push
+          fi
