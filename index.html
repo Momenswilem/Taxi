@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+
+<!DOCTYPE html>
+
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>تكسي الحسن | نظام إدارة وطلب الرحلات</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+    :root {
+      --bg-dark: #0f172a;
+      --panel-bg: #1e293b;
+      --panel-border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --info: #3b82f6;
+      --offline: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Cairo', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* شريط التنقل العلوي */
+    .top-bar {
+      background: linear-gradient(90deg, #0b1120 0%, #172554 50%, #0b1120 100%);
+      border-bottom: 1px solid var(--panel-border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 1000;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: #fbbf24;
+    }
+
+    .brand span.badge {
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .role-switcher {
+      display: flex;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.75);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--panel-border);
+    }
+
+    .role-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .role-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+    }
+
+    .sound-btn, .sim-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.8rem;
+      transition: 0.2s;
+    }
+
+    .sound-btn:hover, .sim-btn:hover {
+      border-color: var(--accent);
+      color: #fde68a;
+    }
+
+    /* حاوية اللوحات */
+    .view-container {
+      display: none;
+      flex: 1;
+      width: 100%;
+    }
+
+    .view-container.active {
+      display: flex;
+    }
+
+    /* =========================================
+       أولاً: لوحة المكتب (الخريطة 80%)
+       ========================================= */
+    #dispatch-view {
+      height: calc(100vh - 60px);
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dispatch-map-wrapper {
+      width: 80%;
+      height: 100%;
+      position: relative;
+      border-left: 2px solid var(--panel-border);
+    }
+
+    #dispatch-map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .dispatch-sidebar {
+      width: 20%;
+      min-width: 270px;
+      height: 100%;
+      background: var(--panel-bg);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* درج السائقين القابل للفتح والإغلاق في زاوية لوحة المكتب */
+    .drivers-drawer-container {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .drawer-toggle-btn {
+      background: #0f172a;
+      color: #fbbf24;
+      border: 1px solid #f59e0b;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .drivers-drawer-panel {
+      margin-top: 8px;
+      width: 310px;
+      max-height: 70vh;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #475569;
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      overflow-y: auto;
+      display: none;
+      padding: 12px;
+    }
+
+    .drivers-drawer-panel.open {
+      display: block;
+    }
+
+    .drawer-driver-item {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+
+    .drawer-driver-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    .driver-controls-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .mini-select, .mini-btn {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      border-color: var(--accent);
+    }
+
+    /* =========================================
+       ثانياً: لوحة السائق
+       ========================================= */
+    #driver-view {
+      height: calc(100vh - 60px);
+      width: 100%;
+    }
+
+    .driver-map-area {
+      flex: 1;
+      height: 100%;
+      position: relative;
+    }
+
+    #driver-map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .driver-panel {
+      width: 360px;
+      background: var(--panel-bg);
+      border-right: 1px solid var(--panel-border);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .incoming-request-card {
+      background: linear-gradient(145deg, #14532d 0%, #0f172a 100%);
+      border: 2px solid #22c55e;
+      border-radius: 14px;
+      padding: 14px;
+      animation: pulseBorder 1.5s infinite;
+    }
+
+    @keyframes pulseBorder {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5); }
+      70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    /* =========================================
+       ثالثاً: لوحة الراكب (تشغل 60% من حجم الشاشة)
+       ========================================= */
+    #passenger-view {
+      min-height: calc(100vh - 60px);
+      width: 100%;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      background: radial-gradient(circle at top, #1e293b, #090d16);
+    }
+
+    .passenger-shell {
+      width: 60vw;
+      min-width: 340px;
+      max-width: 1100px;
+      height: 82vh;
+      background: var(--panel-bg);
+      border: 1px solid #475569;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .passenger-top {
+      padding: 12px 18px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--panel-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .passenger-body {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #passenger-map {
+      flex: 1;
+      height: 100%;
+    }
+
+    .passenger-booking-box {
+      width: 320px;
+      background: #172033;
+      border-right: 1px solid var(--panel-border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .order-now-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 1.05rem;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+      transition: transform 0.15s ease;
+    }
+
+    .order-now-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .booking-options {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .booking-options.open {
+      display: flex;
+    }
+
+    .option-group-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .choice-card {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 9px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 700;
+      transition: 0.15s;
+    }
+
+    .choice-card.selected {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: #fbbf24;
+      color: #fde68a;
+    }
+
+    /* بطاقات وسجلات مشتركة */
+    .card {
+      background: #0f172a;
+      border: 1px solid var(--panel-border);
+      border-radius: 11px;
+      padding: 11px;
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #fbbf24;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .order-item {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 9px;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .order-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn-cancel {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid #ef4444;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-accept {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex: 1;
+    }
+
+    .btn-reject {
+      background: #ef4444;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex: 1;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 10px;
+      padding: 10px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.74rem;
+      background: #0f172a;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid #0f172a;
+      display: inline-block;
+    }
+
+    /* شكل المركبة الصغيرة والملصق العلوي على الخريطة */
+    .vehicle-marker-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -65%);
+      pointer-events: auto;
+    }
+
+    .vehicle-label-tag {
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stop-timer-badge {
+      background: #f97316;
+      color: #ffffff;
+      border-radius: 4px;
+      padding: 0 4px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .car-icon-svg {
+      width: 28px;
+      height: 28px;
+      filter: drop-shadow(0 3px 5px rgba(0,0,0,0.5));
+    }
+
+    .toast-banner {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      background: #0f172a;
+      border: 1px solid #fbbf24;
+      color: #fef3c7;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      z-index: 3000;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      #dispatch-view, #driver-view {
+        flex-direction: column;
+        height: auto;
+      }
+      .dispatch-map-wrapper {
+        width: 100%;
+        height: 62vh;
+      }
+      .dispatch-sidebar, .driver-panel, .passenger-booking-box {
+        width: 100%;
+        max-width: none;
+        height: auto;
+      }
+      .passenger-shell {
+        width: 96vw;
+        height: 85vh;
+      }
+      .passenger-body {
+        flex-direction: column;
+      }
+      #passenger-map {
+        height: 55%;
+      }
+    }
+  </style>
+<style>
+.auth-panel{padding:12px 18px;background:#111c31;border-bottom:1px solid #334155;display:none}
+.auth-panel.visible{display:block}.auth-card{max-width:720px;margin:0 auto;background:#1e293b;border:1px solid #475569;border-radius:14px;padding:14px;box-shadow:0 8px 24px #0004}
+.auth-hint,.auth-message,.small-muted{font-size:.78rem;color:#94a3b8;margin:6px 0}.auth-fields{display:flex;gap:8px;flex-wrap:wrap}.auth-fields input,.route-input{background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:10px;min-width:180px;flex:1}.auth-actions,.pickup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.btn-secondary{background:#334155;color:#f8fafc;border:1px solid #64748b;padding:8px 12px;border-radius:8px;cursor:pointer}.auth-message.error{color:#fca5a5}.auth-message.success{color:#86efac}.location-fields{display:grid;gap:7px;margin:10px 0;padding:12px;background:#0f172a88;border:1px solid #334155;border-radius:10px}.field-label{font-size:.78rem;color:#cbd5e1}.hidden{display:none!important}.driver-own-note{color:#cbd5e1;font-size:.8rem;margin:8px 0}
+</style></head>
+<body>
+<!-- الشريط العلوي للتبديل بين اللوحات -->
+<header class="top-bar">
+<div class="brand">
+<span>🚕 نظام التاكسي الذكي</span>
+<span class="badge">مزامنة حية (Live)</span>
+</div>
+<div class="role-switcher">
+<button class="role-btn active" data-role="dispatch">🏢 لوحة المكتب</button>
+<button class="role-btn" data-role="driver">🚖 لوحة السائق</button>
+<button class="role-btn" data-role="passenger">🧍 لوحة الراكب</button>
+</div>
+<div class="top-controls">
+<button class="sound-btn" data-toggle-sound="1" id="soundToggleBtn">🔔 الصوت: مفعل</button>
+</div>
+</header>
+<section class="auth-panel" id="authPanel">
+<div class="auth-card">
+<div class="card-title">تسجيل الدخول إلى تكسي الحسن</div>
+<p class="auth-hint" id="authRoleHint">اختر اللوحة من الأعلى ثم سجّل الدخول بحسابك.</p>
+<div class="auth-fields">
+<input autocomplete="username" id="authIdentity" placeholder="رقم الهاتف / رقم السائق / اسم المستخدم" type="text"/>
+<input autocomplete="current-password" id="authPassword" placeholder="كلمة المرور" type="password"/>
+<input autocomplete="name" class="hidden" id="authName" placeholder="الاسم الكامل" type="text"/><select class="hidden" id="authVehicle"><option value="4_seats">سيارة 4 ركاب</option><option value="7_van">باص 7 ركاب</option></select><input autocomplete="tel" class="hidden" id="authPhone" placeholder="رقم هاتف السائق" type="tel"/>
+</div>
+<div class="auth-actions">
+<button class="btn-primary" id="authLogin">دخول</button>
+<button class="btn-secondary" id="authSignup">إنشاء حساب جديد</button>
+<button class="btn-cancel hidden" id="authLogout">تسجيل الخروج</button>
+</div>
+<div class="auth-message" id="authMessage"></div>
+</div>
+</section>
+<!-- =========================================================
+       أولاً: لوحة المكتب (الخريطة 80% + درج سائقين + سجل طلبات)
+       ========================================================= -->
+<section class="view-container active" id="dispatch-view">
+<div class="dispatch-map-wrapper">
+<div id="dispatch-map"></div>
+<!-- سجل خاص بأسماء السائقين في زاوية المكتب: مغلق افتراضياً وقابل للفتح مثل درج -->
+<div class="drivers-drawer-container">
+<button class="drawer-toggle-btn" data-toggle-drawer="1">
+<span>📂 سجل السائقين</span>
+<span id="drawer-count">(0)</span>
+<span id="drawer-arrow">▼</span>
+</button>
+<div class="drivers-drawer-panel" id="driversDrawerPanel">
+<div style="font-size:0.82rem;font-weight:800;color:#fbbf24;margin-bottom:8px;">
+            تحكم كامل بالسائقين وحالاتهم والتوقف
+          </div>
+<div id="drawerDriversList"></div>
+</div>
+</div>
+</div>
+<aside class="dispatch-sidebar">
+<div class="card">
+<div class="card-title">
+<span>📋 سجل الطلبات</span>
+<span id="orders-count-badge" style="font-size:0.75rem;color:#94a3b8;">0</span>
+</div>
+<div style="font-size:0.74rem;color:#94a3b8;margin-bottom:8px;">
+          الطلبات الواصلة للمكتب أو مباشرة للسائق — يمكنك الإلغاء أو النقل بين السائقين.
+        </div>
+<div id="dispatchOrdersLog"></div>
+</div>
+<div class="card">
+<div class="card-title">🎨 دليل ألوان المركبات</div>
+<div class="legend">
+<div class="legend-item"><span class="dot" style="background:#ffffff;"></span> غير متوفر (أبيض)</div>
+<div class="legend-item"><span class="dot" style="background:#facc15;"></span> متوفر (أصفر)</div>
+<div class="legend-item"><span class="dot" style="background:#22c55e;"></span> قبول الطلب (أخضر)</div>
+<div class="legend-item"><span class="dot" style="background:#ef4444;"></span> مشغول (أحمر)</div>
+<div class="legend-item"><span class="dot" style="background:#3b82f6;"></span> في الرحلة (أزرق)</div>
+</div>
+</div>
+</aside>
+</section>
+<!-- =========================================================
+       ثانياً: لوحة السائق
+       ========================================================= -->
+<section class="view-container" id="driver-view">
+<div class="driver-map-area">
+<div id="driver-map"></div>
+</div>
+<aside class="driver-panel">
+<div class="card">
+<div class="card-title">🚖 اختيار السائق النشط</div>
+<select class="mini-select" id="activeDriverSelect" style="width:100%;padding:8px;font-size:0.85rem;"></select>
+</div>
+<div class="card">
+<div class="card-title">حالة المركبة الحالية</div>
+<div id="driverStatusSummary" style="font-size:0.85rem;margin-bottom:8px;"></div>
+<div class="choice-grid">
+<button class="mini-btn" data-driver-self-status="available">🟡 متوفر</button>
+<button class="mini-btn" data-driver-self-status="busy">🔴 مشغول</button>
+<button class="mini-btn" data-driver-self-status="in_trip">🔵 في الرحلة</button>
+<button class="mini-btn" data-driver-self-status="offline">⚪ غير متوفر</button>
+</div>
+<button class="mini-btn" data-driver-self-stop="1" style="width:100%;margin-top:8px;">
+          ⏸️ تبديل حالة التوقف / الحركة للمركبة
+        </button>
+</div>
+<div id="incomingOrderBox"></div>
+<div class="card">
+<div class="card-title">🎨 ألوان حالة المركبة</div>
+<div class="legend">
+<div class="legend-item"><span class="dot" style="background:#ffffff;"></span> غير متوفر: أبيض</div>
+<div class="legend-item"><span class="dot" style="background:#facc15;"></span> متوفر: أصفر</div>
+<div class="legend-item"><span class="dot" style="background:#22c55e;"></span> قبول الطلب: أخضر</div>
+<div class="legend-item"><span class="dot" style="background:#ef4444;"></span> مشغول: أحمر</div>
+<div class="legend-item"><span class="dot" style="background:#3b82f6;"></span> في الرحلة: أزرق</div>
+</div>
+</div>
+</aside>
+</section>
+<!-- =========================================================
+       ثالثاً: لوحة الراكب (تشغل 60% من حجم الشاشة)
+       ========================================================= -->
+<section class="view-container" id="passenger-view">
+<div class="passenger-shell">
+<div class="passenger-top">
+<div style="font-weight:800;color:#fbbf24;">🧍 لوحة الراكب — عرض المركبات المتوفرة فقط</div>
+<div style="font-size:0.78rem;color:#cbd5e1;">
+          انقر على الخريطة لتحديد موقعك | السيارات المتوفرة باللون الأصفر فقط
+        </div>
+</div>
+<div class="passenger-body">
+<div id="passenger-map"></div>
+<div class="passenger-booking-box">
+<button class="order-now-btn" data-toggle-booking="1">
+            🚕 اطلبني الآن
+          </button>
+<div class="booking-options" id="bookingOptionsPanel">
+<div class="location-fields">
+<div class="option-group-title">موقع الانطلاق والوجهة</div>
+<label class="field-label" for="pickupText">مكان الانطلاق (حدده على الخريطة أو استخدم موقعي)</label>
+<input class="route-input" id="pickupText" placeholder="حدد موقع الانطلاق على الخريطة" type="text"/>
+<div class="pickup-actions"><button class="btn-secondary" id="useMyLocation" type="button">استخدم موقعي الحالي</button><span class="small-muted" id="geoMessage"></span></div>
+<label class="field-label" for="destinationText">مكان الوصول</label>
+<input class="route-input" id="destinationText" placeholder="اكتب الوجهة هنا — لا يلزم تحديدها على الخريطة" type="text"/>
+<p class="small-muted">الخريطة مخصصة لموقع الانطلاق فقط، والوجهة تُكتب نصياً.</p>
+<label class="field-label" for="passengerNotes">ملاحظات للسائق (اختياري)</label>
+<input class="route-input" id="passengerNotes" placeholder="تفاصيل إضافية" type="text"/>
+</div>
+<div>
+<div class="option-group-title">1. اختر نوع المركبة:</div>
+<div class="choice-grid">
+<div class="choice-card selected" data-choice="vehicle" id="veh-4">
+                  🚗 سيارة 4 ركاب
+                </div>
+<div class="choice-card" data-choice="vehicle" id="veh-7">
+                  🚐 باص 7 ركاب
+                </div>
+</div>
+</div>
+<div>
+<div class="option-group-title">2. طريقة الدفع:</div>
+<div class="choice-grid">
+<div class="choice-card selected" data-choice="payment" id="pay-cash">
+                  💵 كاش
+                </div>
+<div class="choice-card" data-choice="payment" id="pay-visa">
+                  💳 فيزا
+                </div>
+</div>
+</div>
+<div>
+<div class="option-group-title">3. طريقة إرسال الطلب:</div>
+<div class="choice-grid">
+<div class="choice-card selected" data-choice="route" id="route-nearest">
+                  📍 تلقائي لأقرب مركبة
+                </div>
+<div class="choice-card" data-choice="route" id="route-office">
+                  🏢 إرسال للمكتب
+                </div>
+</div>
+</div>
+<button class="btn-primary" data-submit-ride="1">
+              ✅ تأكيد وإرسال طلب التاكسي
+            </button>
+</div>
+<div class="card">
+<div class="card-title">حالة رحلتي الحالية</div>
+<div id="passengerTripStatus" style="font-size:0.8rem;color:#cbd5e1;">
+              لا يوجد طلب نشط حالياً. يمكنك مشاهدة المركبات المتوفرة (الصفراء) على الخريطة.
+            </div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<div class="toast-banner" id="toastBanner"></div>
+<script src="js/app.js" type="module"></script></body>
+</html>
